@@ -1,0 +1,6 @@
+{
+  "name": "Easy Bot Manager",
+  "description": "Manage, customize, and control multiple Telegram bots with real Telegram Bot API integration, PHP code editor, automations, file manager, database tools, and Super Admin controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

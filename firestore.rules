@@ -1,0 +1,500 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token && request.auth.token.email_verified == true && 'email' in request.auth.token && request.auth.token.email == 'mr.shipon6245@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTime(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function ownsBot(botId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/bots/$(botId)) &&
+        get(/databases/$(database)/documents/bots/$(botId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Helpers ---
+    function isValidAdminRecord(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isValidTime(data.createdAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptString(data, 'photoUrl', 1000) &&
+        data.status in ['active', 'suspended'] &&
+        data.preferredLanguage in ['en', 'bn'] &&
+        data.themeMode in ['dark', 'light', 'system'] &&
+        data.notificationsEnabled is bool &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidAppSettings(data) {
+      return data.appName is string && data.appName.size() >= 2 && data.appName.size() <= 60 &&
+        data.welcomeHeadline is string && data.welcomeHeadline.size() >= 2 && data.welcomeHeadline.size() <= 160 &&
+        data.welcomeSubtitle is string && data.welcomeSubtitle.size() <= 400 &&
+        data.accentPreset in ['cyan', 'indigo', 'emerald', 'violet', 'amber'] &&
+        data.announcement is string && data.announcement.size() <= 500 &&
+        data.maintenanceMode is bool &&
+        data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 32 &&
+        isOptString(data, 'logoUrl', 1000) &&
+        isOptString(data, 'updatedBy', 200) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotRecord(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 80 &&
+        isOptString(data, 'description', 600) &&
+        data.maskedToken is string && data.maskedToken.size() >= 4 && data.maskedToken.size() <= 64 &&
+        data.encryptedToken is string && data.encryptedToken.size() >= 4 && data.encryptedToken.size() <= 2000 &&
+        data.tokenIv is string && data.tokenIv.size() >= 1 && data.tokenIv.size() <= 200 &&
+        (!('telegramBotId' in data) || data.telegramBotId is int) &&
+        data.status in ['running', 'stopped', 'error'] &&
+        data.executionMode in ['polling', 'webhook'] &&
+        isOptString(data, 'webhookUrl', 500) &&
+        isOptString(data, 'welcomeMessage', 2000) &&
+        isOptString(data, 'helpMessage', 2000) &&
+        isOptString(data, 'fallbackMessage', 2000) &&
+        data.userRegistrationEnabled is bool &&
+        data.referralEnabled is bool &&
+        isOptString(data, 'lastError', 1000) &&
+        data.userCount is int && data.userCount >= 0 &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotCode(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+        data.content is string && data.content.size() <= 200000 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 32 &&
+        data.lastSyntaxStatus in ['valid', 'error', 'unchecked'] &&
+        isOptString(data, 'lastSyntaxMessage', 1000) &&
+        data.version is int && data.version >= 1 &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotBackup(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+        data.content is string && data.content.size() <= 200000 &&
+        isOptString(data, 'note', 300) &&
+        data.version is int && data.version >= 1 &&
+        isValidTime(data.createdAt);
+    }
+
+    function isValidBotCommand(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.command is string && data.command.size() >= 1 && data.command.size() <= 36 &&
+        data.description is string && data.description.size() <= 256 &&
+        data.responseText is string && data.responseText.size() <= 4096 &&
+        data.enabled is bool &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotKeyboard(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.triggerCommand is string && data.triggerCommand.size() >= 1 && data.triggerCommand.size() <= 40 &&
+        data.messageText is string && data.messageText.size() <= 4096 &&
+        data.rowsJson is string && data.rowsJson.size() <= 20000 &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotAutomation(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.kind in ['auto_reply', 'scheduled', 'referral', 'notification'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isOptString(data, 'triggerText', 200) &&
+        data.payloadText is string && data.payloadText.size() <= 4096 &&
+        isOptString(data, 'scheduleTime', 80) &&
+        data.enabled is bool &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotFile(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 300 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.folder is string && data.folder.size() <= 240 &&
+        data.entryType in ['file', 'folder'] &&
+        data.mimeType is string && data.mimeType.size() <= 120 &&
+        data.content is string && data.content.size() <= 200000 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotUserRecord(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.telegramUserId is int &&
+        isOptString(data, 'username', 100) &&
+        data.firstName is string && data.firstName.size() <= 120 &&
+        isOptString(data, 'lastName', 120) &&
+        isOptString(data, 'referralCode', 64) &&
+        isOptString(data, 'referredBy', 64) &&
+        data.messageCount is int && data.messageCount >= 0 &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotDbTable(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.tableName is string && data.tableName.size() >= 1 && data.tableName.size() <= 64 &&
+        data.columns is list && data.columns.size() >= 1 && data.columns.size() <= 20 &&
+        data.columns[0] is string &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotDbRecord(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.tableId is string && data.tableId.size() >= 1 && data.tableId.size() <= 128 &&
+        data.tableName is string && data.tableName.size() >= 1 && data.tableName.size() <= 64 &&
+        data.fields is map &&
+        isValidTime(data.createdAt) &&
+        isValidTime(data.updatedAt);
+    }
+
+    function isValidBotLog(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.botId is string && data.botId.size() >= 1 && data.botId.size() <= 128 &&
+        data.level in ['info', 'warn', 'error', 'ok'] &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 80 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        isValidTime(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() <= 1000 &&
+        data.kind is string && data.kind.size() <= 40 &&
+        data.read is bool &&
+        isValidTime(data.createdAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128 &&
+        data.actorEmail is string && data.actorEmail.size() <= 200 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.targetType is string && data.targetType.size() <= 60 &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        isValidTime(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminUid) && isValidAdminRecord(incoming());
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'status', 'preferredLanguage', 'themeMode', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'status', 'preferredLanguage', 'themeMode', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().email == existing().email &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'preferredLanguage', 'themeMode', 'notificationsEnabled', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() &&
+        isValidId(settingId) &&
+        incoming().keys().hasAll(['appName', 'welcomeHeadline', 'welcomeSubtitle', 'accentPreset', 'announcement', 'maintenanceMode', 'appVersion', 'updatedAt']) &&
+        incoming().keys().hasOnly(['appName', 'welcomeHeadline', 'welcomeSubtitle', 'accentPreset', 'announcement', 'maintenanceMode', 'appVersion', 'logoUrl', 'updatedBy', 'updatedAt']) &&
+        isValidAppSettings(incoming());
+      allow update: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidAppSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'welcomeHeadline', 'welcomeSubtitle', 'accentPreset', 'announcement', 'maintenanceMode', 'appVersion', 'logoUrl', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /bots/{botId} {
+      allow get: if isSignedIn() && isValidId(botId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(botId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'name', 'username', 'maskedToken', 'encryptedToken', 'tokenIv', 'status', 'executionMode', 'userRegistrationEnabled', 'referralEnabled', 'userCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'username', 'description', 'maskedToken', 'encryptedToken', 'tokenIv', 'telegramBotId', 'status', 'executionMode', 'webhookUrl', 'welcomeMessage', 'helpMessage', 'fallbackMessage', 'userRegistrationEnabled', 'referralEnabled', 'lastError', 'userCount', 'createdAt', 'updatedAt']) &&
+        isValidBotRecord(incoming());
+      allow update: if isSignedIn() &&
+        isValidId(botId) &&
+        isValidBotRecord(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'username', 'description', 'maskedToken', 'encryptedToken', 'tokenIv',
+              'telegramBotId', 'status', 'executionMode', 'webhookUrl', 'welcomeMessage',
+              'helpMessage', 'fallbackMessage', 'userRegistrationEnabled', 'referralEnabled',
+              'lastError', 'userCount', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(botId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /code/{fileId} {
+        allow get: if isSignedIn() && isValidId(fileId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(fileId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotCode(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(fileId) &&
+          isValidBotCode(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'content', 'language', 'lastSyntaxStatus', 'lastSyntaxMessage', 'version', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(fileId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /backups/{backupId} {
+        allow get: if isSignedIn() && isValidId(backupId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(backupId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotBackup(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(backupId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /commands/{commandId} {
+        allow get: if isSignedIn() && isValidId(commandId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(commandId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotCommand(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(commandId) &&
+          isValidBotCommand(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['command', 'description', 'responseText', 'enabled', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(commandId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /keyboards/{keyboardId} {
+        allow get: if isSignedIn() && isValidId(keyboardId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(keyboardId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotKeyboard(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(keyboardId) &&
+          isValidBotKeyboard(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'triggerCommand', 'messageText', 'rowsJson', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(keyboardId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /automations/{automationId} {
+        allow get: if isSignedIn() && isValidId(automationId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(automationId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotAutomation(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(automationId) &&
+          isValidBotAutomation(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'triggerText', 'payloadText', 'scheduleTime', 'enabled', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(automationId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /files/{fileId} {
+        allow get: if isSignedIn() && isValidId(fileId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(fileId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotFile(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(fileId) &&
+          isValidBotFile(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['path', 'name', 'folder', 'entryType', 'mimeType', 'content', 'sizeBytes', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(fileId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /bot_users/{tgUserId} {
+        allow get: if isSignedIn() && isValidId(tgUserId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(tgUserId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotUserRecord(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(tgUserId) &&
+          isValidBotUserRecord(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'firstName', 'lastName', 'referralCode', 'referredBy', 'messageCount', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(tgUserId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /db_tables/{tableId} {
+        allow get: if isSignedIn() && isValidId(tableId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(tableId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotDbTable(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(tableId) &&
+          isValidBotDbTable(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['tableName', 'columns', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(tableId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /db_records/{recordId} {
+        allow get: if isSignedIn() && isValidId(recordId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(recordId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotDbRecord(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if isSignedIn() && isValidId(recordId) &&
+          isValidBotDbRecord(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().botId == existing().botId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fields', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(recordId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+
+      match /logs/{logId} {
+        allow get: if isSignedIn() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() && isValidId(botId) && isValidId(logId) &&
+          incoming().ownerId == request.auth.uid && incoming().botId == botId &&
+          isValidBotLog(incoming()) &&
+          (ownsBot(botId) || isAdmin());
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(notifId) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        isValidNotification(incoming());
+      allow update: if isSignedIn() && isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (existing().userId == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isSignedIn() && isValidId(notifId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().actorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.actorId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(logId) &&
+        incoming().actorId == request.auth.uid &&
+        isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized Super Admin record keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "bn"] },
+        "themeMode": { "type": "string", "enum": ["dark", "light", "system"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "status", "preferredLanguage", "themeMode", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global application branding, announcements, and maintenance settings controlled by Super Admin.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string" },
+        "welcomeHeadline": { "type": "string" },
+        "welcomeSubtitle": { "type": "string" },
+        "accentPreset": { "type": "string", "enum": ["cyan", "indigo", "emerald", "violet", "amber"] },
+        "announcement": { "type": "string" },
+        "maintenanceMode": { "type": "boolean" },
+        "appVersion": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "welcomeHeadline", "welcomeSubtitle", "accentPreset", "announcement", "maintenanceMode", "appVersion", "updatedAt"]
+    },
+    "BotRecord": {
+      "title": "BotRecord",
+      "description": "Telegram bot owned by a user with encrypted token storage and runtime settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "username": { "type": "string" },
+        "description": { "type": "string" },
+        "maskedToken": { "type": "string" },
+        "encryptedToken": { "type": "string" },
+        "tokenIv": { "type": "string" },
+        "telegramBotId": { "type": "integer" },
+        "status": { "type": "string", "enum": ["running", "stopped", "error"] },
+        "executionMode": { "type": "string", "enum": ["polling", "webhook"] },
+        "webhookUrl": { "type": "string" },
+        "welcomeMessage": { "type": "string" },
+        "helpMessage": { "type": "string" },
+        "fallbackMessage": { "type": "string" },
+        "userRegistrationEnabled": { "type": "boolean" },
+        "referralEnabled": { "type": "boolean" },
+        "lastError": { "type": "string" },
+        "userCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "username", "maskedToken", "encryptedToken", "tokenIv", "status", "executionMode", "userRegistrationEnabled", "referralEnabled", "userCount", "createdAt", "updatedAt"]
+    },
+    "BotCode": {
+      "title": "BotCode",
+      "description": "User-authored PHP bot code file synced per bot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "content": { "type": "string" },
+        "language": { "type": "string" },
+        "lastSyntaxStatus": { "type": "string", "enum": ["valid", "error", "unchecked"] },
+        "lastSyntaxMessage": { "type": "string" },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "fileName", "content", "language", "lastSyntaxStatus", "version", "createdAt", "updatedAt"]
+    },
+    "BotBackup": {
+      "title": "BotBackup",
+      "description": "Code backup snapshot for rollback inside the PHP code editor.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "content": { "type": "string" },
+        "note": { "type": "string" },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "fileName", "content", "version", "createdAt"]
+    },
+    "BotCommand": {
+      "title": "BotCommand",
+      "description": "Custom slash command configuration for a Telegram bot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "command": { "type": "string" },
+        "description": { "type": "string" },
+        "responseText": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "command", "description", "responseText", "enabled", "createdAt", "updatedAt"]
+    },
+    "BotKeyboard": {
+      "title": "BotKeyboard",
+      "description": "Inline keyboard template attached to bot responses.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "name": { "type": "string" },
+        "triggerCommand": { "type": "string" },
+        "messageText": { "type": "string" },
+        "rowsJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "name", "triggerCommand", "messageText", "rowsJson", "createdAt", "updatedAt"]
+    },
+    "BotAutomation": {
+      "title": "BotAutomation",
+      "description": "Automation rule (auto-reply, scheduled, referral, notification).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["auto_reply", "scheduled", "referral", "notification"] },
+        "title": { "type": "string" },
+        "triggerText": { "type": "string" },
+        "payloadText": { "type": "string" },
+        "scheduleTime": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "kind", "title", "payloadText", "enabled", "createdAt", "updatedAt"]
+    },
+    "BotFile": {
+      "title": "BotFile",
+      "description": "Isolated virtual file manager entry for a bot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "path": { "type": "string" },
+        "name": { "type": "string" },
+        "folder": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["file", "folder"] },
+        "mimeType": { "type": "string" },
+        "content": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "path", "name", "folder", "entryType", "mimeType", "content", "sizeBytes", "createdAt", "updatedAt"]
+    },
+    "BotUserRecord": {
+      "title": "BotUserRecord",
+      "description": "Telegram end-user who interacted with the bot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "telegramUserId": { "type": "integer" },
+        "username": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "telegramUserId", "firstName", "messageCount", "createdAt", "updatedAt"]
+    },
+    "BotDbTable": {
+      "title": "BotDbTable",
+      "description": "User-defined custom table schema inside a bot's isolated database.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "tableName": { "type": "string" },
+        "columns": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "tableName", "columns", "createdAt", "updatedAt"]
+    },
+    "BotDbRecord": {
+      "title": "BotDbRecord",
+      "description": "Row stored in a bot's custom table.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "tableId": { "type": "string" },
+        "tableName": { "type": "string" },
+        "fields": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "tableId", "tableName", "fields", "createdAt", "updatedAt"]
+    },
+    "BotLog": {
+      "title": "BotLog",
+      "description": "Timestamped execution, API, and syntax log entry for a bot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "botId": { "type": "string" },
+        "level": { "type": "string", "enum": ["info", "warn", "error", "ok"] },
+        "source": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "botId", "level", "source", "message", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification entry for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "kind": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "kind", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and admin audit log.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Super admin role roster" },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles and preferences" },
+    "/app_settings/{settingId}": { "schema": { "$ref": "#/entities/AppSettings" }, "description": "Global branding and app configuration" },
+    "/bots/{botId}": { "schema": { "$ref": "#/entities/BotRecord" }, "description": "Owned Telegram bots" },
+    "/bots/{botId}/code/{fileId}": { "schema": { "$ref": "#/entities/BotCode" }, "description": "PHP bot source code" },
+    "/bots/{botId}/backups/{backupId}": { "schema": { "$ref": "#/entities/BotBackup" }, "description": "PHP code backups" },
+    "/bots/{botId}/commands/{commandId}": { "schema": { "$ref": "#/entities/BotCommand" }, "description": "Bot slash commands" },
+    "/bots/{botId}/keyboards/{keyboardId}": { "schema": { "$ref": "#/entities/BotKeyboard" }, "description": "Bot inline keyboards" },
+    "/bots/{botId}/automations/{automationId}": { "schema": { "$ref": "#/entities/BotAutomation" }, "description": "Bot automation rules" },
+    "/bots/{botId}/files/{fileId}": { "schema": { "$ref": "#/entities/BotFile" }, "description": "Isolated bot file manager" },
+    "/bots/{botId}/bot_users/{tgUserId}": { "schema": { "$ref": "#/entities/BotUserRecord" }, "description": "Bot Telegram users" },
+    "/bots/{botId}/db_tables/{tableId}": { "schema": { "$ref": "#/entities/BotDbTable" }, "description": "Bot custom database tables" },
+    "/bots/{botId}/db_records/{recordId}": { "schema": { "$ref": "#/entities/BotDbRecord" }, "description": "Bot custom database records" },
+    "/bots/{botId}/logs/{logId}": { "schema": { "$ref": "#/entities/BotLog" }, "description": "Bot execution logs" },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "User notifications" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "System audit logs" }
+  }
+}
